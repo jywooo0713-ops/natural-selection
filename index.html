@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhET 스타일 자연선택 및 진화 시뮬레이터</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        /* 캔버스 픽셀화 방지 및 부드러운 렌더링 */
+        canvas {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- 헤더 영역 -->
+    <header class="bg-slate-800 border-b border-slate-700 py-4 px-6 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-emerald-400 flex items-center gap-2">
+                    <span>🐇</span> PhET 기반 자연선택 & 진화 시뮬레이터
+                </h1>
+                <p class="text-xs text-slate-400 mt-1">
+                    수업 피드백 반영: 환경 배경 변동성에 따른 적자생존 및 자연선택의 상대성 탐구 모델
+                </p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="px-3 py-1 bg-slate-700 rounded-full text-xs font-semibold text-slate-300">중등 과학 / 고등 생명과학 I</span>
+                <span class="px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full text-xs font-semibold border border-emerald-500/30">바이브코딩 제출본</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 레이아웃 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 왼쪽: 시뮬레이션 및 그래프 영역 (8단) -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- 시뮬레이터 메인 스크린 -->
+            <div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl flex flex-col">
+                <div class="bg-slate-750 px-4 py-3 border-b border-slate-700 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-sm font-bold">생태계 시뮬레이션 영역</span>
+                    </div>
+                    <!-- 상단 요약 정보 -->
+                    <div class="flex items-center gap-4 text-xs font-medium bg-slate-900/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                        <div>세대: <span id="stat-generation" class="text-emerald-400 font-bold">1</span></div>
+                        <div class="text-slate-500">|</div>
+                        <div>전체 토끼: <span id="stat-total" class="text-white font-bold">0</span></div>
+                        <div class="text-slate-500">|</div>
+                        <div>흰색 털: <span id="stat-white" class="text-teal-300 font-bold">0</span></div>
+                        <div class="text-slate-500">|</div>
+                        <div>갈색 털: <span id="stat-brown" class="text-amber-500 font-bold">0</span></div>
+                    </div>
+                </div>
+
+                <!-- 캔버스 컨테이너 -->
+                <div class="relative bg-amber-950/20 aspect-[16/9] w-full">
+                    <canvas id="simCanvas" class="w-full h-full block bg-[#D2B48C] transition-colors duration-500"></canvas>
+                    
+                    <!-- 세대 타이머 원형 UI (PhET 스타일) -->
+                    <div class="absolute top-4 left-4 bg-slate-900/80 backdrop-blur-sm rounded-full p-2 border border-slate-700 flex items-center gap-2 shadow-lg">
+                        <div class="relative w-8 h-8 flex items-center justify-center">
+                            <!-- SVG 원형 프로그레스 -->
+                            <svg class="w-full h-full transform -rotate-90">
+                                <circle cx="16" cy="16" r="14" stroke="#475569" stroke-width="3" fill="transparent" />
+                                <circle id="timer-circle" cx="16" cy="16" r="14" stroke="#10B981" stroke-width="3" fill="transparent" stroke-dasharray="88" stroke-dashoffset="88" />
+                            </svg>
+                            <span id="timer-text" class="absolute text-[10px] font-bold text-white">10s</span>
+                        </div>
+                        <div class="text-[11px] leading-tight pr-1">
+                            <div class="text-slate-400">다음 세대 번식까지</div>
+                            <div id="timer-status" class="font-bold text-emerald-400">진행 중</div>
+                        </div>
+                    </div>
+
+                    <!-- 일시정지 오버레이 -->
+                    <div id="pause-overlay" class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center hidden">
+                        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 text-center shadow-2xl max-w-xs">
+                            <span class="text-4xl">⏸️</span>
+                            <h3 class="text-lg font-bold mt-2">시뮬레이션 일시정지됨</h3>
+                            <p class="text-xs text-slate-400 mt-1">하단의 재생 버튼을 눌러 계속 진행하세요.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 조작 컨트롤 바 -->
+                <div class="bg-slate-900 p-4 border-t border-slate-700 flex flex-wrap items-center justify-between gap-4">
+                    <!-- 기본 물리 컨트롤 -->
+                    <div class="flex items-center gap-2">
+                        <button id="btn-play-pause" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition rounded-lg text-sm font-bold flex items-center gap-2 text-white">
+                            <span id="play-icon">⏸️ 일시정지</span>
+                        </button>
+                        <button id="btn-speed" class="px-3 py-2 bg-slate-850 hover:bg-slate-700 active:scale-95 transition rounded-lg text-xs font-bold text-slate-300">
+                            배속: <span id="speed-label">1x</span>
+                        </button>
+                        <button id="btn-force-gen" class="px-3 py-2 bg-blue-600/30 border border-blue-500/30 hover:bg-blue-600/50 active:scale-95 transition rounded-lg text-xs font-bold text-blue-300">
+                            ⏩ 세대 즉시 진행
+                        </button>
+                        <button id="btn-reset" class="px-3 py-2 bg-rose-600/20 border border-rose-500/30 hover:bg-rose-600/40 active:scale-95 transition rounded-lg text-xs font-bold text-rose-300">
+                            🔄 초기화
+                        </button>
+                    </div>
+
+                    <!-- 개체 즉시 소환 단추 -->
+                    <div class="flex items-center gap-2">
+                        <button id="btn-add-rabbit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 active:scale-95 transition rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-200">
+                            ➕🐇 짝 추가 (토끼 +1)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단: 실시간 세대 통계 그래프 -->
+            <div class="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-xl flex flex-col gap-3">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                    <div>
+                        <h3 class="text-sm font-black text-slate-200 flex items-center gap-2">
+                            📈 실시간 세대별 개체 수 그래프 (PhET 데이터 차트)
+                        </h3>
+                        <p class="text-[11px] text-slate-400">환경 압박(늑대, 제한된 식량) 도입에 따른 유전자풀 변화 양상을 관찰하세요.</p>
+                    </div>
+                    <!-- 범례 -->
+                    <div class="flex flex-wrap items-center gap-4 text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="inline-block w-3 h-0.5 bg-slate-300"></span>
+                            <span>전체 (<span id="legend-total">0</span>)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="inline-block w-3 h-0.5 bg-teal-400"></span>
+                            <span>흰색 털 (<span id="legend-white">0</span>)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="inline-block w-3 h-0.5 bg-amber-500 border-dashed border-t border-amber-500"></span>
+                            <span>갈색 털 (<span id="legend-brown">0</span>)</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-900 rounded-xl border border-slate-750 p-2 overflow-hidden">
+                    <canvas id="chartCanvas" class="w-full h-44 block"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 오른쪽: 교육적 컨트롤 및 실험 가이드 (4단) -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- 환경 및 유전 형질 조작 패널 -->
+            <div class="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-xl flex flex-col gap-4">
+                <h3 class="text-base font-black text-emerald-400 flex items-center gap-2 border-b border-slate-700 pb-2">
+                    🛠️ 유전 및 환경 조작 패널
+                </h3>
+
+                <!-- 1. 유전 변이 설정 -->
+                <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-750">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">🧬 유전 돌연변이 설정</span>
+                    <label class="flex items-center justify-between cursor-pointer group">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold group-hover:text-white transition">갈색 털 돌연변이 활성화</span>
+                            <span class="text-[11px] text-slate-500">번식 시 일정 확률(25%)로 갈색 털 자손 발생</span>
+                        </div>
+                        <input type="checkbox" id="chk-mutation" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500 relative"></div>
+                    </label>
+                </div>
+
+                <!-- 2. 환경 요인 설정 -->
+                <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-750 flex flex-col gap-3">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">⚠️ 환경 도태 압박 (포식 및 경쟁)</span>
+                    
+                    <!-- 늑대 포식자 -->
+                    <label class="flex items-center justify-between cursor-pointer group pt-2 border-t border-slate-800">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold group-hover:text-white transition flex items-center gap-1.5">
+                                🐺 포식자(늑대) 추가
+                            </span>
+                            <span class="text-[11px] text-slate-500">배경색과 대조되는 털의 토끼를 주로 사냥</span>
+                        </div>
+                        <input type="checkbox" id="chk-wolves" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-500 relative"></div>
+                    </label>
+
+                    <!-- 제한된 식량 -->
+                    <label class="flex items-center justify-between cursor-pointer group pt-2 border-t border-slate-800">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold group-hover:text-white transition flex items-center gap-1.5">
+                                🌿 제한된 식량 환경
+                            </span>
+                            <span class="text-[11px] text-slate-500">환경 수용력(Max 45마리) 초과 시 기아 발생</span>
+                        </div>
+                        <input type="checkbox" id="chk-food" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 relative"></div>
+                    </label>
+                </div>
+
+                <!-- 3. 환경 배경색 변경 (수업 재구성 피드백 적극 반영 사항) -->
+                <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-750">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2.5">🗺️ 서식지 배경 환경 (적응성 시험)</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-env-dirt" class="py-2 px-3 rounded-lg text-xs font-bold border-2 border-amber-600 bg-amber-900/40 text-amber-200 transition flex items-center justify-center gap-1.5">
+                            🟫 사막 / 흙밭
+                        </button>
+                        <button id="btn-env-snow" class="py-2 px-3 rounded-lg text-xs font-bold border-2 border-transparent bg-slate-800 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
+                            ⬜ 설원 / 눈밭
+                        </button>
+                    </div>
+                    <div class="mt-2 text-[10px] text-slate-400 text-center leading-relaxed">
+                        * <span class="text-amber-400 font-semibold">흙밭</span>에서는 갈색 털이, <span class="text-teal-300 font-semibold">눈밭</span>에서는 흰색 털이 보호색을 가집니다.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 학습 안내 및 미션 가이드 -->
+            <div class="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-xl flex flex-col gap-4">
+                <h3 class="text-base font-black text-blue-400 flex items-center gap-2 border-b border-slate-700 pb-2">
+                    📖 단계별 탐구 실험 가이드
+                </h3>
+                
+                <div class="flex flex-col gap-4 text-xs text-slate-300 leading-relaxed">
+                    <!-- 1단계 -->
+                    <div id="guide-step-1" class="p-3 bg-slate-900/80 rounded-xl border-l-4 border-emerald-500">
+                        <div class="font-bold text-emerald-400 text-sm mb-1">1단계. 무성적 번식과 개체 증식</div>
+                        <p class="mb-2">우측 하단의 <span class="text-white font-semibold">"➕ 짝 추가"</span> 버튼을 1~2회 눌러 생태계에 토끼를 들여놓으세요. 세대 타이머가 돌며 개체 수가 기하급수적으로 늘어나는 양상을 확인합니다.</p>
+                        <button onclick="presetStep1()" class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 font-bold rounded text-[10px] transition">1단계 환경 자동 설정</button>
+                    </div>
+
+                    <!-- 2단계 -->
+                    <div id="guide-step-2" class="p-3 bg-slate-900/30 rounded-xl border-l-4 border-slate-750">
+                        <div class="font-bold text-slate-400 text-sm mb-1">2단계. 유전 변이(돌연변이) 도입</div>
+                        <p class="mb-2">토끼들이 번식하는 도중 <span class="text-amber-400 font-semibold">"갈색 털 돌연변이 활성화"</span>를 켜보세요. 수 세대가 지나면서 돌연변이 개체가 태어납니다. 이때는 아직 선택 압박이 없으므로 형질 빈도가 무작위로 유지됩니다.</p>
+                        <button onclick="presetStep2()" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold rounded text-[10px] transition">2단계 환경 자동 설정</button>
+                    </div>
+
+                    <!-- 3단계 -->
+                    <div id="guide-step-3" class="p-3 bg-slate-900/30 rounded-xl border-l-4 border-slate-750">
+                        <div class="font-bold text-slate-400 text-sm mb-1">3단계. 자연선택과 적자생존</div>
+                        <p class="mb-2"><span class="text-rose-400 font-semibold">"포식자(늑대)"</span>와 <span class="text-amber-400 font-semibold">"제한된 식량"</span>을 켭니다. 배경 환경을 사막(흙밭) 혹은 눈밭으로 바꿔가며, 환경에 유익한 털 색깔을 가진 토끼들만 살아남아 유전자 빈도가 진화하는 것을 확인하세요!</p>
+                        <button onclick="presetStep3()" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold rounded text-[10px] transition">3단계 환경 자동 설정</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 수업 활용 토론 질문 -->
+            <div class="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-xl">
+                <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">🤔 수업 연계 생각거리</h4>
+                <ul class="text-[11px] text-slate-400 space-y-1.5 list-disc list-inside">
+                    <li>포식자 존재 시 서식지 배경에 따라 토끼 생존율은 어떻게 달라졌나요?</li>
+                    <li>제한된 식량이 있는 환경과 무제한 환경에서 자연선택 속도 차이는 어떠한가요?</li>
+                    <li>자연선택이 일어나기 위한 4가지 조건(과잉생산, 변이, 생존경쟁, 적자생존)이 시뮬레이션에서 어떻게 구현되었는지 토의해보세요.</li>
+                </ul>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="bg-slate-950 py-4 text-center text-xs text-slate-500 border-t border-slate-800 mt-6">
+        <p>© 2026 자연선택 진화 학습 시뮬레이터. PhET 재구성 바이브코딩 과제 제출본.</p>
+    </footer>
+
+    <!-- 핵심 시뮬레이션 스크립트 -->
+    <script>
+        // --- 1. 글로벌 데이터 및 초기 설정 ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('chartCanvas');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        // 상태 변수들
+        let isRunning = true;
+        let speedMultiplier = 1; // 1x, 2x
+        let currentGeneration = 1;
+        let genTimeRemaining = 7000; // 한 세대당 시간 (ms)
+        const GEN_DURATION = 7000; // 세대 기준값
+
+        // 개체 배열
+        let rabbits = [];
+        let wolves = [];
+        let foodItems = [];
+
+        // 설정 상태
+        let enableMutation = false;
+        let enableWolves = false;
+        let enableFoodLimit = false;
+        let currentEnvironment = 'dirt'; // 'dirt' (brown) or 'snow' (white)
+
+        // 그래프용 이력 기록
+        let populationHistory = [
+            { gen: 1, total: 0, white: 0, brown: 0 }
+        ];
+
+        // 캔버스 크기 반응형 제어
+        function resizeCanvas() {
+            // 시뮬레이션 캔버스 해상도 고정, 스타일로 늘림
+            canvas.width = 800;
+            canvas.height = 450;
+            
+            // 차트 캔버스
+            chartCanvas.width = chartCanvas.parentElement.clientWidth * window.devicePixelRatio;
+            chartCanvas.height = 176 * window.devicePixelRatio; // h-44는 176px
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            drawChart();
+        });
+
+        // --- 2. 개체 생성자 및 기본 물리 정의 ---
+        class Rabbit {
+            constructor(x, y, furColor) {
+                this.x = x || Math.random() * (canvas.width - 40) + 20;
+                this.y = y || Math.random() * (canvas.height - 80) + 40;
+                this.furColor = furColor || 'white'; // 'white' or 'brown'
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.size = 14;
+                this.hopTimer = Math.random() * 100;
+                this.isHopping = false;
+                this.energy = 100; // 제한된 식량 환경에서 차감용
+                this.age = 0; // 세대 나이
+                this.gender = Math.random() > 0.5 ? 'M' : 'F'; // 번식 시 사용 가능
+            }
+
+            update() {
+                // 부드러운 깡총깡총(Hop) 움직임 시뮬레이션
+                this.hopTimer += 0.05 * speedMultiplier;
+                if (Math.sin(this.hopTimer) > 0.7) {
+                    this.isHopping = true;
+                    // 점프하는 순간에만 추진력 얻음
+                    this.x += this.vx * speedMultiplier * 1.8;
+                    this.y += this.vy * speedMultiplier * 1.8;
+                } else {
+                    this.isHopping = false;
+                    // 마찰력 감속
+                    this.x += this.vx * speedMultiplier * 0.2;
+                    this.y += this.vy * speedMultiplier * 0.2;
+                }
+
+                // 가끔 방향 전환
+                if (Math.random() < 0.01) {
+                    this.vx = (Math.random() - 0.5) * 2;
+                    this.vy = (Math.random() - 0.5) * 2;
+                }
+
+                // 바운더리 검사
+                if (this.x < this.size) { this.x = this.size; this.vx *= -1; }
+                if (this.x > canvas.width - this.size) { this.x = canvas.width - this.size; this.vx *= -1; }
+                if (this.y < 30 + this.size) { this.y = 30 + this.size; this.vy *= -1; }
+                if (this.y > canvas.height - this.size) { this.y = canvas.height - this.size; this.vy *= -1; }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // 방향에 따라 좌우 반전
+                if (this.vx < 0) {
+                    ctx.scale(-1, 1);
+                }
+
+                // 점프 효과 (Y축 바운싱)
+                let bY = 0;
+                if (this.isHopping) {
+                    bY = -6;
+                }
+
+                // 색상 결정
+                let primaryColor = '#FFFFFF';
+                let shadowColor = '#E2E8F0';
+                let earColor = '#FEE2E2';
+
+                if (this.furColor === 'brown') {
+                    primaryColor = '#B45309'; // 갈색
+                    shadowColor = '#78350F';
+                    earColor = '#FCA5A5';
+                }
+
+                // 꼬리 그리기
+                ctx.fillStyle = primaryColor;
+                ctx.beginPath();
+                ctx.arc(-this.size + 2, bY + 2, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 몸통 그리기
+                ctx.fillStyle = shadowColor;
+                ctx.beginPath();
+                ctx.ellipse(-2, bY + 3, this.size - 2, this.size - 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = primaryColor;
+                ctx.beginPath();
+                ctx.ellipse(-2, bY, this.size - 2, this.size - 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 귀 그리기
+                ctx.fillStyle = primaryColor;
+                ctx.beginPath();
+                ctx.ellipse(this.size/2 - 4, bY - 12, 3, 9, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = earColor;
+                ctx.beginPath();
+                ctx.ellipse(this.size/2 - 4, bY - 12, 1.5, 6, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = primaryColor;
+                ctx.beginPath();
+                ctx.ellipse(this.size/2 - 9, bY - 11, 3, 9, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = earColor;
+                ctx.beginPath();
+                ctx.ellipse(this.size/2 - 9, bY - 11, 1.5, 6, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 머리 그리기
+                ctx.fillStyle = primaryColor;
+                ctx.beginPath();
+                ctx.arc(this.size/2 - 2, bY - 4, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 눈
+                ctx.fillStyle = '#EF4444'; // 빨간 눈
+                ctx.beginPath();
+                ctx.arc(this.size/2 + 1, bY - 5, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class Wolf {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * (canvas.height - 100) + 50;
+                this.vx = (Math.random() - 0.5) * 3;
+                this.vy = (Math.random() - 0.5) * 3;
+                this.size = 20;
+                this.target = null;
+                this.eatCooldown = 0;
+            }
+
+            update() {
+                // 쿨다운 차감
+                if (this.eatCooldown > 0) {
+                    this.eatCooldown -= 1 * speedMultiplier;
+                }
+
+                // 늑대 AI: 가장 가까운 타겟 추적
+                if (rabbits.length > 0) {
+                    let nearestRabbit = null;
+                    let minDist = Infinity;
+
+                    rabbits.forEach(r => {
+                        let dist = Math.hypot(r.x - this.x, r.y - this.y);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearestRabbit = r;
+                        }
+                    });
+
+                    this.target = nearestRabbit;
+
+                    if (this.target) {
+                        // 타겟 방향으로 조향
+                        let angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                        // 적절히 유연한 추적을 위해 보간법 사용
+                        this.vx = Math.cos(angle) * 2.8;
+                        this.vy = Math.sin(angle) * 2.8;
+                    }
+                } else {
+                    // 타겟이 없으면 방황
+                    if (Math.random() < 0.02) {
+                        this.vx = (Math.random() - 0.5) * 4;
+                        this.vy = (Math.random() - 0.5) * 4;
+                    }
+                }
+
+                this.x += this.vx * speedMultiplier;
+                this.y += this.vy * speedMultiplier;
+
+                // 영역 이탈 제한
+                if (this.x < this.size) this.x = this.size;
+                if (this.x > canvas.width - this.size) this.x = canvas.width - this.size;
+                if (this.y < 30 + this.size) this.y = 30 + this.size;
+                if (this.y > canvas.height - this.size) this.y = canvas.height - this.size;
+
+                // 늑대의 토끼 포획 검사 (자연선택의 핵심 로직)
+                if (this.target && this.eatCooldown <= 0) {
+                    let dist = Math.hypot(this.target.x - this.x, this.target.y - this.y);
+                    if (dist < this.size + this.target.size) {
+                        // 보호색 기반 포획 확률 계산!
+                        let escapeChance = 0.1; // 기본은 거의 잡힘 (10% 확률로 탈출)
+
+                        if (currentEnvironment === 'dirt') {
+                            // 갈색 땅에서는 갈색 털이 보호색을 가짐
+                            if (this.target.furColor === 'brown') {
+                                escapeChance = 0.85; // 85% 확률로 늑대 눈을 피해 탈출!
+                            } else {
+                                escapeChance = 0.15; // 흰색 토끼는 눈에 잘 띄어 높은 확률로 사냥당함
+                            }
+                        } else if (currentEnvironment === 'snow') {
+                            // 눈밭에서는 흰색 털이 보호색을 가짐
+                            if (this.target.furColor === 'white') {
+                                escapeChance = 0.85; // 85% 확률로 탈출
+                            } else {
+                                escapeChance = 0.15; // 갈색 토끼가 먹잇감이 됨
+                            }
+                        }
+
+                        if (Math.random() > escapeChance) {
+                            // 포획 성공: 토끼 사망 처리
+                            let idx = rabbits.indexOf(this.target);
+                            if (idx !== -1) {
+                                spawnPoof(this.target.x, this.target.y, this.target.furColor);
+                                rabbits.splice(idx, 1);
+                                this.eatCooldown = 30; // 먹고 나서 잠시 휴식
+                            }
+                        } else {
+                            // 탈출 성공: 토끼가 반대 방향으로 튐
+                            this.target.vx = -this.vx * 1.5;
+                            this.target.vy = -this.vy * 1.5;
+                            this.eatCooldown = 15; // 사냥 실패 쿨다운
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                if (this.vx < 0) {
+                    ctx.scale(-1, 1);
+                }
+
+                // 몸통
+                ctx.fillStyle = '#4B5563'; // 어두운 회색 늑대
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size + 4, this.size - 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 다리
+                ctx.strokeStyle = '#374151';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-10, 10); ctx.lineTo(-10, 20);
+                ctx.moveTo(10, 10); ctx.lineTo(10, 20);
+                ctx.stroke();
+
+                // 머리 및 주둥이
+                ctx.fillStyle = '#374151';
+                ctx.beginPath();
+                ctx.arc(15, -6, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(22, -4, 8, 4, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 늑대 귀
+                ctx.fillStyle = '#1F2937';
+                ctx.beginPath();
+                ctx.moveTo(10, -15);
+                ctx.lineTo(15, -28);
+                ctx.lineTo(20, -15);
+                ctx.fill();
+
+                // 노란 눈 (포식자)
+                ctx.fillStyle = '#FBBF24';
+                ctx.beginPath();
+                ctx.arc(18, -8, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 꼬리
+                ctx.fillStyle = '#4B5563';
+                ctx.beginPath();
+                ctx.ellipse(-20, -5, 12, 4, -0.4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // 번식/도태 효과 파티클
+        let poofs = [];
+        function spawnPoof(x, y, type) {
+            poofs.push({
+                x: x, y: y,
+                timer: 20,
+                maxTimer: 20,
+                color: type === 'brown' ? 'rgba(180, 83, 9, 0.6)' : 'rgba(255, 255, 255, 0.8)'
+            });
+        }
+
+        function drawPoofs() {
+            for (let i = poofs.length - 1; i >= 0; i--) {
+                let p = poofs[i];
+                p.timer -= 1 * speedMultiplier;
+                if (p.timer <= 0) {
+                    poofs.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.strokeStyle = p.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                // 먼지가 퍼져나가는 형상
+                let radius = (1 - p.timer / p.maxTimer) * 25;
+                ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // --- 3. 핵심 세대 메커니즘 (번식, 돌연변이, 환경 용량) ---
+        function runGenerationTransition() {
+            currentGeneration++;
+            document.getElementById('stat-generation').innerText = currentGeneration;
+
+            let nextRabbits = [];
+
+            // 무성 번식 혹은 짝짓기 단순화 모델:
+            // 각 토끼는 '짝 추가'가 되어 번식 가능한 최소 2마리 이상일 때 자손을 남길 수 있습니다.
+            // 만약 생태계에 1마리 이하만 남으면 멸종 위기로서 자동 번식이 정지됩니다.
+            if (rabbits.length >= 2) {
+                // 부모 토끼 복사 (생존 개체는 다음 세대에도 유지)
+                rabbits.forEach(r => {
+                    nextRabbits.push(r);
+                    r.age++;
+                });
+
+                // 번식 알고리즘: 각 생존한 토끼 쌍이 새로운 자식을 낳음
+                let parentCount = rabbits.length;
+                let offspringCount = Math.floor(parentCount / 2);
+
+                // 만약 제한된 식량 옵션이 켜져 있으면, 자손의 번식 성공률이 떨어집니다.
+                if (enableFoodLimit) {
+                    const capacityLimit = 45; // 환경 수용력
+                    if (parentCount > capacityLimit) {
+                        // 수용력 대폭 초과 시 자식을 거의 낳지 못하고 굶어 죽는 개체가 속출함
+                        offspringCount = Math.floor(offspringCount * 0.1);
+                        
+                        // 기아로 인한 성체 도태 (수용력 제한 초과 개체의 일부 폐사)
+                        let overpopulation = parentCount - capacityLimit;
+                        for(let i=0; i<overpopulation; i++) {
+                            if (nextRabbits.length > 5) {
+                                let ripIdx = Math.floor(Math.random() * nextRabbits.length);
+                                nextRabbits.splice(ripIdx, 1);
+                            }
+                        }
+                    } else if (parentCount > capacityLimit * 0.7) {
+                        // 수용력 70% 근접 시 점진적 번식 저하
+                        offspringCount = Math.floor(offspringCount * 0.5);
+                    }
+                }
+
+                // 실제 자손 생성
+                for (let i = 0; i < offspringCount; i++) {
+                    // 무작위 두 부모 선정
+                    let parentA = rabbits[Math.floor(Math.random() * parentCount)];
+                    let parentB = rabbits[Math.floor(Math.random() * parentCount)];
+
+                    // 자손의 털 색상 상속 결정
+                    let childColor = 'white';
+
+                    if (parentA.furColor === 'brown' || parentB.furColor === 'brown') {
+                        // 갈색 부모가 한쪽이라도 있으면 갈색 자손이 우선적으로 나올 수 있음 (우성 경향)
+                        childColor = 'brown';
+                    } else if (enableMutation) {
+                        // 갈색 돌연변이 활성화 시, 흰색 부모 사이에서도 25% 확률로 갈색 돌연변이가 나옴
+                        if (Math.random() < 0.25) {
+                            childColor = 'brown';
+                        }
+                    }
+
+                    // 부모 근처 위치에 소환
+                    let rx = parentA.x + (Math.random() - 0.5) * 40;
+                    let ry = parentA.y + (Math.random() - 0.5) * 40;
+                    nextRabbits.push(new Rabbit(rx, ry, childColor));
+                }
+
+                rabbits = nextRabbits;
+            }
+
+            // 너무 늙은 토끼는 자연사 (세대 노화 반영 - 학습의 흥미를 높이기 위함)
+            rabbits = rabbits.filter(r => r.age < 5);
+
+            // 그래프 데이터 갱신
+            updatePopulationHistory();
+        }
+
+        function updatePopulationHistory() {
+            let total = rabbits.length;
+            let white = rabbits.filter(r => r.furColor === 'white').length;
+            let brown = rabbits.filter(r => r.furColor === 'brown').length;
+
+            populationHistory.push({
+                gen: currentGeneration,
+                total: total,
+                white: white,
+                brown: brown
+            });
+
+            // 최대 20세대까지만 이력 유지 (그래프 가독성용)
+            if (populationHistory.length > 20) {
+                populationHistory.shift();
+            }
+
+            // UI 텍스트 갱신
+            document.getElementById('legend-total').innerText = total;
+            document.getElementById('legend-white').innerText = white;
+            document.getElementById('legend-brown').innerText = brown;
+
+            drawChart();
+        }
+
+
+        // --- 4. 자체 제작 고성능 라인 차트 그리기 (외부 라이브러리 프리) ---
+        function drawChart() {
+            const w = chartCanvas.width;
+            const h = chartCanvas.height;
+            chartCtx.clearRect(0, 0, w, h);
+
+            const padding = { top: 15, right: 25, bottom: 25, left: 35 };
+            const chartW = w - padding.left - padding.right;
+            const chartH = h - padding.top - padding.bottom;
+
+            // 1. 최대 개체수 계산 (Y축 스케일러)
+            let maxVal = 20;
+            populationHistory.forEach(d => {
+                if (d.total > maxVal) maxVal = d.total;
+            });
+            maxVal = Math.ceil(maxVal * 1.15); // 상단 여유
+
+            // 2. 축 그리기 (격자선)
+            chartCtx.strokeStyle = '#334155';
+            chartCtx.lineWidth = 1;
+            chartCtx.fillStyle = '#94A3B8';
+            chartCtx.font = `${Math.max(10, w * 0.015)}px sans-serif`;
+
+            // Y축 그리드 & 라벨
+            const yLines = 4;
+            for (let i = 0; i <= yLines; i++) {
+                let y = padding.top + (chartH / yLines) * i;
+                let val = Math.round(maxVal - (maxVal / yLines) * i);
+                
+                chartCtx.beginPath();
+                chartCtx.moveTo(padding.left, y);
+                chartCtx.lineTo(w - padding.right, y);
+                chartCtx.stroke();
+
+                chartCtx.fillText(val, 5, y + 4);
+            }
+
+            // X축 세대 그리기
+            let count = populationHistory.length;
+            if (count > 0) {
+                chartCtx.beginPath();
+                chartCtx.moveTo(padding.left, h - padding.bottom);
+                chartCtx.lineTo(w - padding.right, h - padding.bottom);
+                chartCtx.stroke();
+
+                for (let i = 0; i < count; i++) {
+                    let x = padding.left + (chartW / Math.max(1, count - 1)) * i;
+                    chartCtx.fillStyle = '#94A3B8';
+                    chartCtx.fillText(populationHistory[i].gen, x - 5, h - 8);
+                }
+            }
+
+            // Y축 타이틀
+            chartCtx.save();
+            chartCtx.translate(12, h / 2);
+            chartCtx.rotate(-Math.PI / 2);
+            chartCtx.fillStyle = '#64748B';
+            chartCtx.font = '9px sans-serif';
+            chartCtx.fillText("개체 수", -15, 0);
+            chartCtx.restore();
+
+            // 3. 꺾은선 그리기 함수
+            function drawLine(key, color, isDashed = false) {
+                if (count < 2) return;
+                
+                chartCtx.beginPath();
+                chartCtx.strokeStyle = color;
+                chartCtx.lineWidth = 2.5;
+                if (isDashed) {
+                    chartCtx.setLineDash([4, 4]);
+                } else {
+                    chartCtx.setLineDash([]);
+                }
+
+                for (let i = 0; i < count; i++) {
+                    let d = populationHistory[i];
+                    let x = padding.left + (chartW / (count - 1)) * i;
+                    let y = padding.top + chartH * (1 - (d[key] / maxVal));
+                    
+                    if (i === 0) chartCtx.moveTo(x, y);
+                    else chartCtx.lineTo(x, y);
+                }
+                chartCtx.stroke();
+
+                // 포인트 동그라미 그리기
+                chartCtx.setLineDash([]);
+                for (let i = 0; i < count; i++) {
+                    let d = populationHistory[i];
+                    let x = padding.left + (chartW / (count - 1)) * i;
+                    let y = padding.top + chartH * (1 - (d[key] / maxVal));
+
+                    chartCtx.beginPath();
+                    chartCtx.fillStyle = color;
+                    chartCtx.arc(x, y, 3, 0, Math.PI * 2);
+                    chartCtx.fill();
+                }
+            }
+
+            // 차트 렌더링 순서 (전체 -> 흰색 -> 갈색)
+            drawLine('total', '#CBD5E1'); // 실버 그레이
+            drawLine('white', '#2DD4BF'); // 티엘/청록
+            drawLine('brown', '#D97706', true); // 오렌지/갈색 대쉬
+        }
+
+        // --- 5. 늑대 스폰/해제 관리 ---
+        function updateWolvesCount() {
+            if (enableWolves) {
+                // 활성화 시 3마리 스폰
+                if (wolves.length === 0) {
+                    for (let i = 0; i < 3; i++) {
+                        wolves.push(new Wolf());
+                    }
+                }
+            } else {
+                wolves = [];
+            }
+        }
+
+        // --- 6. 시뮬레이터 실시간 애니메이션 루프 ---
+        let lastTime = 0;
+
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            let elapsed = timestamp - lastTime;
+            lastTime = timestamp;
+
+            if (isRunning) {
+                // 1. 세대 타이머 갱신
+                genTimeRemaining -= elapsed * speedMultiplier;
+                
+                // 세대 끝남 -> 번식 및 자연선택 진행
+                if (genTimeRemaining <= 0) {
+                    runGenerationTransition();
+                    genTimeRemaining = GEN_DURATION;
+                }
+
+                // 타이머 원형 UI 업데이트
+                let ratio = Math.max(0, genTimeRemaining / GEN_DURATION);
+                let dashOffset = 88 * ratio;
+                document.getElementById('timer-circle').style.strokeDashoffset = dashOffset;
+                document.getElementById('timer-text').innerText = Math.ceil(genTimeRemaining / 1000) + 's';
+
+                // 2. 캔버스 배경 클리어 및 그리기
+                if (currentEnvironment === 'dirt') {
+                    ctx.fillStyle = '#D2B48C'; // 모래 황토색
+                } else {
+                    ctx.fillStyle = '#F1F5F9'; // 눈밭 밝은 은회색
+                }
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // 3. 자연 환경 데코레이션 요소
+                drawEnvironmentDecorations();
+
+                // 4. 개체 업데이트 및 그리기 (토끼)
+                rabbits.forEach(r => {
+                    r.update();
+                    r.draw();
+                });
+
+                // 늑대 업데이트 및 그리기
+                wolves.forEach(w => {
+                    w.update();
+                    w.draw();
+                });
+
+                // 특수 효과 파티클 그리기
+                drawPoofs();
+
+                // 5. 전반적인 실시간 텍스트 요약 피드백
+                updateLiveStatsText();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // 수풀 혹은 눈 뭉치 그리기
+        function drawEnvironmentDecorations() {
+            ctx.fillStyle = currentEnvironment === 'dirt' ? '#15803D' : '#CBD5E1';
+            
+            // 고정 무작위 포인트에 장식물 고정
+            const points = [
+                {x: 100, y: 120}, {x: 450, y: 90}, {x: 700, y: 150},
+                {x: 250, y: 380}, {x: 550, y: 350}, {x: 120, y: 300},
+                {x: 630, y: 220}
+            ];
+
+            points.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+                ctx.arc(p.x + 6, p.y - 4, 10, 0, Math.PI * 2);
+                ctx.arc(p.x + 12, p.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 제한된 식량인 경우 풀 더 풍성하게 표시하거나 식량 감소 표현
+            if (enableFoodLimit) {
+                ctx.fillStyle = '#EAB308'; // 말라버린 풀 노란색
+                points.slice(0, 3).forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x + 30, p.y + 10, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        function updateLiveStatsText() {
+            let total = rabbits.length;
+            let white = rabbits.filter(r => r.furColor === 'white').length;
+            let brown = rabbits.filter(r => r.furColor === 'brown').length;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-white').innerText = white;
+            document.getElementById('stat-brown').innerText = brown;
+
+            if (total === 0) {
+                document.getElementById('timer-status').innerText = "멸종됨!";
+                document.getElementById('timer-status').className = "font-bold text-rose-500";
+            } else if (total === 1) {
+                document.getElementById('timer-status').innerText = "짝 필요";
+                document.getElementById('timer-status').className = "font-bold text-amber-400";
+            } else {
+                document.getElementById('timer-status').innerText = "진행 중";
+                document.getElementById('timer-status').className = "font-bold text-emerald-400";
+            }
+        }
+
+
+        // --- 7. 유저 인터페이스 및 이벤트 처리 ---
+        
+        // 짝 추가 버튼
+        document.getElementById('btn-add-rabbit').addEventListener('click', () => {
+            // 성별 분배 등을 위해 흰색 토끼 추가
+            let r = new Rabbit();
+            rabbits.push(r);
+            spawnPoof(r.x, r.y, r.furColor);
+            updatePopulationHistory();
+        });
+
+        // 재생/일시정지 버튼
+        const btnPlayPause = document.getElementById('btn-play-pause');
+        btnPlayPause.addEventListener('click', () => {
+            isRunning = !isRunning;
+            const overlay = document.getElementById('pause-overlay');
+            if (isRunning) {
+                btnPlayPause.innerHTML = '<span>⏸️ 일시정지</span>';
+                btnPlayPause.className = "px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition rounded-lg text-sm font-bold text-white";
+                overlay.classList.add('hidden');
+            } else {
+                btnPlayPause.innerHTML = '<span>▶️ 재생</span>';
+                btnPlayPause.className = "px-4 py-2 bg-blue-600 hover:bg-blue-500 active:scale-95 transition rounded-lg text-sm font-bold text-white";
+                overlay.classList.remove('hidden');
+            }
+        });
+
+        // 배속 조절 버튼
+        document.getElementById('btn-speed').addEventListener('click', () => {
+            if (speedMultiplier === 1) {
+                speedMultiplier = 2.5;
+                document.getElementById('speed-label').innerText = '2.5x';
+            } else {
+                speedMultiplier = 1;
+                document.getElementById('speed-label').innerText = '1x';
+            }
+        });
+
+        // 세대 즉시 진행 버튼
+        document.getElementById('btn-force-gen').addEventListener('click', () => {
+            if (rabbits.length < 2) {
+                alert("번식을 진행하려면 최소 2마리 이상의 토끼가 필요합니다! '짝 추가'를 먼저 하세요.");
+                return;
+            }
+            runGenerationTransition();
+            genTimeRemaining = GEN_DURATION;
+        });
+
+        // 초기화 버튼
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            resetSimulation();
+        });
+
+        function resetSimulation() {
+            currentGeneration = 1;
+            document.getElementById('stat-generation').innerText = currentGeneration;
+            genTimeRemaining = GEN_DURATION;
+
+            // 디폴트 2마리로 초기 시작 (암수 짝 세팅)
+            rabbits = [
+                new Rabbit(250, 220, 'white'),
+                new Rabbit(550, 220, 'white')
+            ];
+            
+            // 체크박스들 원복
+            enableMutation = false;
+            enableWolves = false;
+            enableFoodLimit = false;
+            currentEnvironment = 'dirt';
+
+            document.getElementById('chk-mutation').checked = false;
+            document.getElementById('chk-wolves').checked = false;
+            document.getElementById('chk-food').checked = false;
+
+            updateWolvesCount();
+            setEnvironment('dirt');
+
+            // 이력 초기화
+            populationHistory = [];
+            updatePopulationHistory();
+        }
+
+        // 유전 조작 체크박스들 이벤트 바인딩
+        document.getElementById('chk-mutation').addEventListener('change', (e) => {
+            enableMutation = e.target.checked;
+        });
+
+        document.getElementById('chk-wolves').addEventListener('change', (e) => {
+            enableWolves = e.target.checked;
+            updateWolvesCount();
+        });
+
+        document.getElementById('chk-food').addEventListener('change', (e) => {
+            enableFoodLimit = e.target.checked;
+        });
+
+        // 환경 배경 변환 단추 리스너
+        const btnEnvDirt = document.getElementById('btn-env-dirt');
+        const btnEnvSnow = document.getElementById('btn-env-snow');
+
+        function setEnvironment(env) {
+            currentEnvironment = env;
+            if (env === 'dirt') {
+                btnEnvDirt.className = "py-2 px-3 rounded-lg text-xs font-bold border-2 border-amber-600 bg-amber-900/40 text-amber-200 transition flex items-center justify-center gap-1.5";
+                btnEnvSnow.className = "py-2 px-3 rounded-lg text-xs font-bold border-2 border-transparent bg-slate-800 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5";
+            } else {
+                btnEnvSnow.className = "py-2 px-3 rounded-lg text-xs font-bold border-2 border-sky-400 bg-sky-950/40 text-sky-200 transition flex items-center justify-center gap-1.5";
+                btnEnvDirt.className = "py-2 px-3 rounded-lg text-xs font-bold border-2 border-transparent bg-slate-800 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5";
+            }
+        }
+
+        btnEnvDirt.addEventListener('click', () => setEnvironment('dirt'));
+        btnEnvSnow.addEventListener('click', () => setEnvironment('snow'));
+
+
+        // --- 8. 학습 가이드 연동 프리셋(자동 세팅) 기능 ---
+        window.presetStep1 = function() {
+            resetSimulation();
+            // 짝 추가 2마리 더 시켜서 총 4마리 세팅
+            rabbits.push(new Rabbit(300, 150, 'white'));
+            rabbits.push(new Rabbit(500, 300, 'white'));
+            
+            // 다른 조건은 전부 오프
+            enableMutation = false;
+            enableWolves = false;
+            enableFoodLimit = false;
+
+            highlightGuideCard(1);
+            updatePopulationHistory();
+        };
+
+        window.presetStep2 = function() {
+            // 돌연변이만 활성화
+            enableMutation = true;
+            document.getElementById('chk-mutation').checked = true;
+
+            // 이미 자손이 좀 불어있도록 세팅
+            if (rabbits.length < 8) {
+                for (let i = 0; i < 6; i++) {
+                    rabbits.push(new Rabbit(undefined, undefined, 'white'));
+                }
+            }
+
+            highlightGuideCard(2);
+            updatePopulationHistory();
+        };
+
+        window.presetStep3 = function() {
+            // 돌연변이 및 환경 압력 전부 온
+            enableMutation = true;
+            enableWolves = true;
+            enableFoodLimit = true;
+
+            document.getElementById('chk-mutation').checked = true;
+            document.getElementById('chk-wolves').checked = true;
+            document.getElementById('chk-food').checked = true;
+
+            updateWolvesCount();
+
+            // 백그라운드는 흙밭 디폴트 설정
+            setEnvironment('dirt');
+
+            // 토끼 무리가 충분히 섞여 있도록 분배
+            rabbits = [];
+            for (let i = 0; i < 15; i++) {
+                rabbits.push(new Rabbit(undefined, undefined, 'white'));
+            }
+            for (let i = 0; i < 5; i++) {
+                rabbits.push(new Rabbit(undefined, undefined, 'brown'));
+            }
+
+            highlightGuideCard(3);
+            updatePopulationHistory();
+        };
+
+        function highlightGuideCard(stepNum) {
+            for (let i = 1; i <= 3; i++) {
+                const card = document.getElementById(`guide-step-${i}`);
+                if (i === stepNum) {
+                    card.className = "p-3 bg-slate-900/90 rounded-xl border-l-4 border-emerald-500 shadow-inner";
+                    card.querySelector('.text-slate-400')?.classList.replace('text-slate-400', 'text-emerald-400');
+                } else {
+                    card.className = "p-3 bg-slate-900/30 rounded-xl border-l-4 border-slate-750 opacity-60";
+                    card.querySelector('.text-emerald-400')?.classList.replace('text-emerald-400', 'text-slate-400');
+                }
+            }
+        }
+
+
+        // --- 9. 시작점 ---
+        window.onload = function() {
+            resizeCanvas();
+            resetSimulation();
+            
+            // 루프 가동
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
